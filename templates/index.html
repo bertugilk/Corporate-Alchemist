@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kurumsal Simyacı Pro</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8f9fa; display: flex; justify-content: center; padding-top: 50px; margin: 0; }
+        .container { background: white; padding: 2.5rem; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.08); width: 100%; max-width: 600px; }
+        h1 { color: #2c3e50; text-align: center; margin-bottom: 2rem; font-weight: 600; }
+        
+        .tabs { display: flex; margin-bottom: 20px; border-bottom: 2px solid #eee; }
+        .tab { flex: 1; text-align: center; padding: 10px; cursor: pointer; color: #7f8c8d; font-weight: 600; transition: 0.3s; }
+        .tab.active { color: #3498db; border-bottom: 3px solid #3498db; }
+        .tab:hover { background-color: #f8f9fa; }
+
+        .content-box { display: none; }
+        .content-box.active { display: block; }
+
+        textarea { width: 100%; height: 120px; padding: 15px; border: 2px solid #eee; border-radius: 10px; font-size: 16px; resize: vertical; box-sizing: border-box; font-family: inherit; }
+        textarea:focus { border-color: #3498db; outline: none; }
+        
+        .file-upload-wrapper { border: 2px dashed #bdc3c7; padding: 30px; text-align: center; border-radius: 10px; cursor: pointer; transition: 0.3s; }
+        .file-upload-wrapper:hover { background-color: #ecf0f1; border-color: #3498db; }
+        
+        button { width: 100%; background-color: #3498db; color: white; border: none; padding: 14px; font-size: 16px; border-radius: 10px; cursor: pointer; margin-top: 15px; font-weight: 600; transition: 0.3s; }
+        button:hover { background-color: #2980b9; transform: translateY(-2px); }
+
+        .result-box { margin-top: 25px; background-color: #f1f9ff; padding: 20px; border-radius: 10px; border-left: 5px solid #3498db; display: none; }
+        .loading { text-align: center; display: none; margin-top: 15px; color: #7f8c8d; }
+        
+        .download-link { display: inline-block; margin-top: 10px; color: #3498db; text-decoration: none; font-weight: 600; cursor: pointer;}
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🤵 Kurumsal Simyacı <span style="font-size: 14px; color: #e74c3c; vertical-align: super;">Pro</span></h1>
+    
+    <div class="tabs">
+        <div class="tab active" onclick="switchTab('text')">✍️ Metin Modu</div>
+        <div class="tab" onclick="switchTab('file')">📂 Dosya Yükle</div>
+    </div>
+
+    <!-- Metin Modu -->
+    <div id="text-mode" class="content-box active">
+        <textarea id="inputText" placeholder="Örn: Dosyayı atşana bana acil..."></textarea>
+        <button onclick="processText()">Kurumsallaştır ✨</button>
+    </div>
+
+    <!-- Dosya Modu -->
+    <div id="file-mode" class="content-box">
+        <div class="file-upload-wrapper" onclick="document.getElementById('fileInput').click()">
+            <p>Dosya Seçmek İçin Tıkla (PDF, DOCX, TXT)</p>
+            <input type="file" id="fileInput" style="display: none;" onchange="updateFileName()">
+            <span id="fileName" style="font-weight: bold; color: #2c3e50;"></span>
+        </div>
+        <button onclick="processFile()">Dosyayı Çevir ve İndir 📥</button>
+    </div>
+    
+    <div id="loading" class="loading">Simyacı düşünüyor... Bu işlem dosya boyutuna göre sürebilir. 🤔</div>
+
+    <div id="result" class="result-box">
+        <h3>Kurumsal Çeviri:</h3>
+        <p id="outputText" style="white-space: pre-wrap;"></p>
+        <a id="downloadBtn" class="download-link" style="display:none">📄 Sonucu İndir (.txt)</a>
+    </div>
+</div>
+
+<script>
+    function switchTab(mode) {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.content-box').forEach(c => c.classList.remove('active'));
+        
+        if (mode === 'text') {
+            document.querySelector('.tab:nth-child(1)').classList.add('active');
+            document.getElementById('text-mode').classList.add('active');
+        } else {
+            document.querySelector('.tab:nth-child(2)').classList.add('active');
+            document.getElementById('file-mode').classList.add('active');
+        }
+        document.getElementById('result').style.display = 'none';
+    }
+
+    function updateFileName() {
+        const file = document.getElementById('fileInput').files[0];
+        if (file) document.getElementById('fileName').innerText = file.name;
+    }
+
+    async function processText() {
+        const text = document.getElementById("inputText").value;
+        if (!text) return alert("Metin giriniz.");
+        await sendRequest('/predict', { text: text });
+    }
+
+    async function processFile() {
+        const fileInput = document.getElementById("fileInput");
+        if (!fileInput.files[0]) return alert("Dosya seçiniz.");
+
+        const formData = new FormData();
+        formData.append('file', fileInput.files[0]);
+
+        document.getElementById("loading").style.display = "block";
+        document.getElementById("result").style.display = "none";
+
+        try {
+            const response = await fetch('/upload', { method: 'POST', body: formData });
+            const data = await response.json();
+            
+            if (data.error) alert("Hata: " + data.error);
+            else showResult(data.kurumsal_cevirisi);
+        } catch (err) { alert("Sunucu hatası."); } 
+        finally { document.getElementById("loading").style.display = "none"; }
+    }
+
+    async function sendRequest(url, data) {
+        document.getElementById("loading").style.display = "block";
+        document.getElementById("result").style.display = "none";
+        try {
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            const resData = await response.json();
+            showResult(resData.kurumsal_cevirisi);
+        } catch (err) { alert("Sunucu Hatası"); }
+        finally { document.getElementById("loading").style.display = "none"; }
+    }
+
+    function showResult(text) {
+        const output = document.getElementById("outputText");
+        const box = document.getElementById("result");
+        const dlBtn = document.getElementById("downloadBtn");
+
+        output.innerText = text;
+        box.style.display = "block";
+
+        const blob = new Blob([text], { type: 'text/plain' });
+        dlBtn.href = URL.createObjectURL(blob);
+        dlBtn.download = "kurumsal_ceviri.txt";
+        dlBtn.style.display = "inline-block";
+    }
+</script>
+</body>
+</html>
